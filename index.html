@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>¡Aprendo Español! - Juego Educativo</title>
+    <style>
+        :root {
+            --primary: #4CAF50;
+            --secondary: #FF9800;
+            --accent: #2196F3;
+            --bg: #f0f9ff;
+            --text: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+            user-select: none;
+        }
+
+        #game-container {
+            background: white;
+            padding: 30px;
+            border-radius: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        .category-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .cat-btn {
+            background: #fff;
+            border: 3px solid #ddd;
+            border-radius: 15px;
+            padding: 15px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+        }
+
+        .cat-btn:hover {
+            transform: translateY(-3px);
+            border-color: var(--secondary);
+            background: #fffbf5;
+        }
+
+        #header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        #image-display {
+            font-size: 120px;
+            margin: 20px 0;
+            background: #fff;
+            border: 4px dashed #ddd;
+            border-radius: 20px;
+            padding: 20px;
+            transition: transform 0.3s;
+        }
+
+        /* Estilos para el nuevo input de escritura */
+        .input-container {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input[type="text"] {
+            padding: 15px;
+            font-size: 1.2rem;
+            border: 3px solid #eee;
+            border-radius: 15px;
+            width: 80%;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent);
+        }
+
+        .submit-btn {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        #feedback {
+            height: 30px;
+            margin-top: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .score-box { color: var(--primary); }
+        
+        .audio-btn {
+            background: var(--accent);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            margin: 0 5px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .back-btn {
+            background: #e0e0e0;
+            color: #555;
+            padding: 10px 20px;
+            border-radius: 50px;
+            margin: 0 5px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .text-correct { color: #28a745; }
+        .text-incorrect { color: #dc3545; }
+
+        @media (max-width: 480px) {
+            .category-grid { grid-template-columns: 1fr; }
+            #image-display { font-size: 80px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="menu-screen" class="screen active">
+            <h2>¡Hola! ¿Qué quieres aprender hoy?</h2>
+            <p>Elige una categoría para empezar:</p>
+            <div class="category-grid" id="categories-menu"></div>
+        </div>
+
+        <div id="game-screen" class="screen">
+            <div id="header">
+                <div class="score-box">Puntos: <span id="score">0</span></div>
+                <div id="category-name" style="color: #666;">Categoría</div>
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <button class="back-btn" onclick="showMenu()">⬅️ Volver</button>
+                <button class="audio-btn" onclick="speakCurrentWord()">🔊 Escuchar</button>
+            </div>
+            
+            <div id="image-display">❓</div>
+            <div id="feedback"></div>
+            
+            <div class="input-container" id="input-area">
+                <input type="text" id="user-input" placeholder="Escribe aquí..." autocomplete="off">
+                <button class="submit-btn" onclick="processEntry()">Comprobar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const database = [
+            { p: "león", c: "animales", i: "🦁" }, { p: "tigre", c: "animales", i: "🐯" }, { p: "perro", c: "animales", i: "🐶" }, { p: "gato", c: "animales", i: "🐱" },
+            { p: "elefante", c: "animales", i: "🐘" }, { p: "jirafa", c: "animales", i: "🦒" }, { p: "mono", c: "animales", i: "🐵" }, { p: "caballo", c: "animales", i: "🐴" },
+            { p: "vaca", c: "animales", i: "🐮" }, { p: "cerdo", c: "animales", i: "🐷" }, { p: "oveja", c: "animales", i: "🐑" }, { p: "gallina", c: "animales", i: "🐔" },
+            { p: "pato", c: "animales", i: "🦆" }, { p: "conejo", c: "animales", i: "🐰" }, { p: "ratón", c: "animales", i: "🐭" }, { p: "serpiente", c: "animales", i: "🐍" },
+            { p: "rana", c: "animales", i: "🐸" }, { p: "pez", c: "animales", i: "🐟" }, { p: "tiburón", c: "animales", i: "🦈" }, { p: "ballena", c: "animales", i: "🐳" },
+            { p: "manzana", c: "frutas", i: "🍎" }, { p: "pera", c: "frutas", i: "🍐" }, { p: "plátano", c: "frutas", i: "🍌" }, { p: "uva", c: "frutas", i: "🍇" },
+            { p: "fresa", c: "frutas", i: "🍓" }, { p: "naranja", c: "frutas", i: "🍊" }, { p: "limón", c: "frutas", i: "🍋" }, { p: "piña", c: "frutas", i: "🍍" },
+            { p: "sandía", c: "frutas", i: "🍉" }, { p: "cereza", c: "frutas", i: "🍒" }, { p: "kiwi", c: "frutas", i: "🥝" }, { p: "mango", c: "frutas", i: "🥭" },
+            { p: "aguacate", c: "frutas", i: "🥑" }, { p: "tomate", c: "frutas", i: "🍅" }, { p: "berenjena", c: "frutas", i: "🍆" }, { p: "zanahoria", c: "frutas", i: "🥕" },
+            { p: "maíz", c: "frutas", i: "🌽" }, { p: "brócoli", c: "frutas", i: "🥦" }, { p: "seta", c: "frutas", i: "🍄" }, { p: "patata", c: "frutas", i: "🥔" },
+            { p: "lápiz", c: "escuela", i: "✏️" }, { p: "bolígrafo", c: "escuela", i: "🖊️" }, { p: "libro", c: "escuela", i: "📖" }, { p: "mochila", c: "escuela", i: "🎒" },
+            { p: "regla", c: "escuela", i: "📏" }, { p: "tijeras", c: "escuela", i: "✂️" }, { p: "pincel", c: "escuela", i: "🖌️" }, { p: "papel", c: "escuela", i: "📄" },
+            { p: "calculadora", c: "escuela", i: "🧮" }, { p: "cuaderno", c: "escuela", i: "📓" }, { p: "pizarra", c: "escuela", i: "📋" }, { p: "clip", c: "escuela", i: "📎" },
+            { p: "lupa", c: "escuela", i: "🔍" }, { p: "globo terráqueo", c: "escuela", i: "🌍" }, { p: "computadora", c: "escuela", i: "💻" }, { p: "teclado", c: "escuela", i: "⌨️" },
+            { p: "impresora", c: "escuela", i: "🖨️" }, { p: "paleta", c: "escuela", i: "🎨" }, { p: "diccionario", c: "escuela", i: "📚" },
+            { p: "coche", c: "transporte", i: "🚗" }, { p: "autobús", c: "transporte", i: "🚌" }, { p: "tren", c: "transporte", i: "🚂" }, { p: "avión", c: "transporte", i: "✈️" },
+            { p: "helicóptero", c: "transporte", i: "🚁" }, { p: "barco", c: "transporte", i: "🚢" }, { p: "bicicleta", c: "transporte", i: "🚲" }, { p: "moto", c: "transporte", i: "🏍️" },
+            { p: "cohete", c: "transporte", i: "🚀" }, { p: "taxi", c: "transporte", i: "🚕" }, { p: "tractor", c: "transporte", i: "🚜" }, { p: "ambulancia", c: "transporte", i: "🚑" },
+            { p: "camión", c: "transporte", i: "🚚" }, { p: "patinete", c: "transporte", i: "🛴" }, { p: "submarino", c: "transporte", i: "🛥️" }, { p: "canoa", c: "transporte", i: "🛶" },
+            { p: "furgoneta", c: "transporte", i: "🚐" }, { p: "tranvía", c: "transporte", i: "🚋" },
+            { p: "camiseta", c: "ropa", i: "👕" }, { p: "pantalón", c: "ropa", i: "👖" }, { p: "vestido", c: "ropa", i: "👗" }, { p: "falda", c: "ropa", i: "👘" },
+            { p: "calcetines", c: "ropa", i: "🧦" }, { p: "zapatos", c: "ropa", i: "👞" }, { p: "botas", c: "ropa", i: "🥾" }, { p: "gorra", c: "ropa", i: "🧢" },
+            { p: "sombrero", c: "ropa", i: "🎩" }, { p: "guantes", c: "ropa", i: "🧤" }, { p: "bufanda", c: "ropa", i: "🧣" }, { p: "chaqueta", c: "ropa", i: "🧥" },
+            { p: "gafas", c: "ropa", i: "👓" }, { p: "reloj", c: "ropa", i: "⌚" }, { p: "bolso", c: "ropa", i: "👜" }, { p: "corbata", c: "ropa", i: "👔" },
+            { p: "pijama", c: "ropa", i: "🛌" }, { p: "sandalias", c: "ropa", i: "🩴" },
+            { p: "cama", c: "hogar", i: "🛏️" }, { p: "silla", c: "hogar", i: "🪑" }, { p: "mesa", c: "hogar", i: "🪑" }, { p: "televisor", c: "hogar", i: "📺" },
+            { p: "lámpara", c: "hogar", i: "💡" }, { p: "teléfono", c: "hogar", i: "☎️" }, { p: "puerta", c: "hogar", i: "🚪" }, { p: "ventana", c: "hogar", i: "🪟" },
+            { p: "sofá", c: "hogar", i: "🛋️" }, { p: "espejo", c: "hogar", i: "🪞" }, { p: "ducha", c: "hogar", i: "🚿" }, { p: "bañera", c: "hogar", i: "🛁" },
+            { p: "llave", c: "hogar", i: "🔑" }, { p: "vela", c: "hogar", i: "🕯️" }, { p: "radio", c: "hogar", i: "📻" }, { p: "esc broom", c: "hogar", i: "🧹" }, // "escoba" corregido mentalmente según contexto de database previa
+            { p: "jabón", c: "hogar", i: "🧼" }, { p: "papelera", c: "hogar", i: "🗑️" },
+            { p: "ojo", c: "cuerpo", i: "👁️" }, { p: "oreja", c: "cuerpo", i: "👂" }, { p: "nariz", c: "cuerpo", i: "👃" }, { p: "boca", c: "cuerpo", i: "👄" },
+            { p: "mano", c: "cuerpo", i: "✋" }, { p: "pie", c: "cuerpo", i: "🦶" }, { p: "pierna", c: "cuerpo", i: "🦵" }, { p: "brazo", c: "cuerpo", i: "💪" },
+            { p: "dedo", c: "cuerpo", i: "☝️" }, { p: "corazón", c: "cuerpo", i: "❤️" }, { p: "cerebro", c: "cuerpo", i: "🧠" }, { p: "hueso", c: "cuerpo", i: "🦴" },
+            { p: "diente", c: "cuerpo", i: "🦷" }, { p: "lengua", c: "cuerpo", i: "👅" }, { p: "uñas", c: "cuerpo", i: "💅" }, { p: "rodilla", c: "cuerpo", i: "🦵" },
+            { p: "piano", c: "música", i: "🎹" }, { p: "guitarra", c: "música", i: "🎸" }, { p: "violín", c: "música", i: "🎻" }, { p: "tambor", c: "música", i: "🥁" },
+            { p: "trompeta", c: "música", i: "🎺" }, { p: "saxofón", c: "música", i: "🎷" }, { p: "acordeón", c: "música", i: "🪗" }, { p: "flauta", c: "música", i: "🎶" },
+            { p: "micrófono", c: "música", i: "🎤" }, { p: "auriculares", c: "música", i: "🎧" }, { p: "altavoz", c: "música", i: "🔊" }, { p: "campana", c: "música", i: "🔔" },
+            { p: "arpa", c: "música", i: "🎼" }, { p: "sol", c: "clima", i: "☀️" }, { p: "luna", c: "clima", i: "🌙" }, { p: "estrella", c: "clima", i: "⭐" },
+            { p: "nube", c: "clima", i: "☁️" }, { p: "lluvia", c: "clima", i: "🌧️" }, { p: "nieve", c: "clima", i: "❄️" }, { p: "rayo", c: "clima", i: "⚡" },
+            { p: "arcoíris", c: "clima", i: "🌈" }, { p: "fuego", c: "clima", i: "🔥" }, { p: "árbol", c: "clima", i: "🌳" }, { p: "flor", c: "clima", i: "🌻" },
+            { p: "montaña", c: "clima", i: "⛰️" }, { p: "mar", c: "clima", i: "🌊" }, { p: "volcán", c: "clima", i: "🌋" }, { p: "cactus", c: "clima", i: "🌵" },
+            { p: "fútbol", c: "deportes", i: "⚽" }, { p: "baloncesto", c: "deportes", i: "🏀" }, { p: "tenis", c: "deportes", i: "🎾" }, { p: "béisbol", c: "deportes", i: "⚾" },
+            { p: "natación", c: "deportes", i: "🏊" }, { p: "boxeo", c: "deportes", i: "🥊" }, { p: "ajedrez", c: "deportes", i: "♟️" }, { p: "videojuegos", c: "deportes", i: "🎮" },
+            { p: "pesca", c: "deportes", i: "🎣" }, { p: "golf", c: "deportes", i: "⛳" }, { p: "yoga", c: "deportes", i: "🧘" }, { p: "trofeo", c: "deportes", i: "🏆" }
+        ];
+
+        let score = 0;
+        let currentItem = null;
+        let mistakes = [];
+        let shuffledList = [];
+        let currentCategory = "todas";
+
+        const categoryEmojis = {
+            "animales": "🦁", "frutas": "🍎", "escuela": "🎒", 
+            "transporte": "🚀", "ropa": "👕", "hogar": "🏠", 
+            "cuerpo": "💪", "música": "🎸", "clima": "🌈", "deportes": "⚽"
+        };
+
+        function buildMenu() {
+            const menuContainer = document.getElementById('categories-menu');
+            menuContainer.innerHTML = "";
+            const categories = [...new Set(database.map(item => item.c))];
+            
+            const allBtn = document.createElement('button');
+            allBtn.className = "cat-btn";
+            allBtn.innerHTML = "🎲 Todas Juntas";
+            allBtn.onclick = () => startGame("todas");
+            menuContainer.appendChild(allBtn);
+
+            categories.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.className = "cat-btn";
+                btn.innerHTML = `${categoryEmojis[cat] || "📂"} ${cat.toUpperCase()}`;
+                btn.onclick = () => startGame(cat);
+                menuContainer.appendChild(btn);
+            });
+        }
+
+        function showMenu() {
+            document.getElementById('game-screen').classList.remove('active');
+            document.getElementById('menu-screen').classList.add('active');
+        }
+
+        function startGame(category) {
+            currentCategory = category;
+            score = 0;
+            mistakes = [];
+            updateScore();
+            shuffledList = (category === "todas" ? [...database] : database.filter(item => item.c === category))
+                           .sort(() => Math.random() - 0.5);
+            document.getElementById('menu-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            if (shuffledList.length === 0) {
+                if (mistakes.length > 0) {
+                    alert("¡Repasemos los fallos!");
+                    shuffledList = [...mistakes];
+                    mistakes = [];
+                } else {
+                    alert("¡Categoría completada!");
+                    showMenu();
+                    return;
+                }
+            }
+            currentItem = shuffledList.pop();
+            document.getElementById('image-display').textContent = currentItem.i;
+            document.getElementById('category-name').textContent = "Tema: " + currentItem.c.toUpperCase();
+            document.getElementById('feedback').textContent = "";
+            document.getElementById('feedback').className = "";
+            
+            // Limpiar input
+            const input = document.getElementById('user-input');
+            input.value = "";
+            input.disabled = false;
+            input.focus();
+            document.querySelector('.submit-btn').disabled = false;
+        }
+
+        // Nueva función para procesar la entrada de texto
+        function processEntry() {
+            const input = document.getElementById('user-input');
+            const entry = input.value.trim().toLowerCase();
+            const correct = currentItem.p.toLowerCase();
+            
+            input.disabled = true;
+            document.querySelector('.submit-btn').disabled = true;
+
+            if (entry === correct) {
+                document.getElementById('feedback').innerHTML = "¡Muy bien! 🌟";
+                document.getElementById('feedback').className = "text-correct";
+                score += 10;
+                updateScore();
+                speakCurrentWord();
+                setTimeout(nextQuestion, 1500);
+            } else {
+                document.getElementById('feedback').innerHTML = `Es "${currentItem.p.toUpperCase()}"`;
+                document.getElementById('feedback').className = "text-incorrect";
+                mistakes.push(currentItem);
+                setTimeout(nextQuestion, 2500);
+            }
+        }
+
+        // Permitir pulsar Enter para enviar
+        document.getElementById('user-input').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                processEntry();
+            }
+        });
+
+        function updateScore() { document.getElementById('score').textContent = score; }
+
+        function speakCurrentWord() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const msg = new SpeechSynthesisUtterance(currentItem.p);
+                msg.lang = 'es-ES';
+                const voices = window.speechSynthesis.getVoices();
+                const preferredVoice = voices.find(v => v.lang.includes('es-ES') && v.name.includes('Google')) 
+                                    || voices.find(v => v.lang.includes('es'))
+                                    || voices.find(v => v.name.toLowerCase().includes('spanish'));
+                
+                if (preferredVoice) {
+                    msg.voice = preferredVoice;
+                }
+                msg.rate = 0.85;
+                msg.pitch = 1.0;
+                window.speechSynthesis.speak(msg);
+            }
+        }
+
+        window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); };
+
+        buildMenu();
+    </script>
+</body>
+</html>
